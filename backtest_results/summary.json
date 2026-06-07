@@ -1,0 +1,20 @@
+{
+  "timestamp": "2026-06-07 22:21:59",
+  "params": {
+    "lookback": 250,
+    "days": 500,
+    "initial": 10000
+  },
+  "total_stocks": 35,
+  "positive_stocks": 7,
+  "negative_stocks": 28,
+  "avg_return": -8.64,
+  "median_return": -12.8,
+  "avg_annual_return": -8.62,
+  "avg_excess_return": -16.95,
+  "avg_win_rate": 31.6,
+  "avg_trades": 4.8,
+  "avg_profit_factor": Infinity,
+  "avg_max_drawdown": 27.56,
+  "elapsed_seconds": 383.0
+}

@@ -59,7 +59,7 @@ def merge_klines(klines):
     cur["count"] = 1
     cur["direction"] = direction
 
-    for i in range(start_i + 1, n - 1):
+    for i in range(start_i + 1, n):
         r = contain_relation(cur, klines[i])
         if r == DIR_UP or r == DIR_DOWN:
             merged.append(cur)

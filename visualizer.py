@@ -25,7 +25,7 @@ SIGNAL_COLORS = {
 }
 
 def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
-               signals, divergence_type, output_dir="chart_output"):
+               signals, divergence_type, output_dir="chart_output", filename=None):
     if klines_df is None or len(klines_df) < 10:
         print("数据不足，无法绘图")
         return
@@ -180,7 +180,8 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
 
     out_dir = os.path.join(os.path.dirname(__file__), output_dir)
     os.makedirs(out_dir, exist_ok=True)
-    fpath = os.path.join(out_dir, f"{code}_{period}.png")
+    fname = filename if filename else f"{code}_{period}.png"
+    fpath = os.path.join(out_dir, fname)
     plt.savefig(fpath, dpi=150, bbox_inches="tight")
     print(f"图表已保存: {fpath}")
     plt.close()

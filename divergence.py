@@ -5,42 +5,37 @@ NO_DIVERGENCE = 0
 TOP_DIVERGENCE = 1
 BOTTOM_DIVERGENCE = 2
 
+def calc_macd_stats(stroke, klines, direction):
+    s = stroke["start_kline_idx"]
+    e = stroke["end_kline_idx"]
+    vals = [klines[i] for i in range(s, min(e + 1, len(klines))) if klines[i].get("macd", 0) != 0
+            or klines[i].get("dif", 0) != 0]
+    if not vals:
+        return 0.0, 0.0
+
+    macd_sum = sum(k.get("macd", 0) for k in vals)
+    avg_macd = macd_sum / len(vals)
+
+    if direction == DIR_UP:
+        limit_dif = max(k.get("dif", 0) for k in vals)
+    else:
+        limit_dif = min(k.get("dif", 0) for k in vals)
+
+    return avg_macd, limit_dif
+
 def judge_divergence(stroke1, stroke2, ori_klines, direction):
     if stroke1["direction"] != direction or stroke2["direction"] != direction:
         return NO_DIVERGENCE
 
     if direction == DIR_UP:
-        if stroke2["high"] <= stroke1["high"] or stroke2["low"] <= stroke1["low"]:
+        if stroke2["high"] <= stroke1["high"]:
             return NO_DIVERGENCE
     else:
-        if stroke2["high"] >= stroke1["high"] or stroke2["low"] >= stroke1["low"]:
+        if stroke2["low"] >= stroke1["low"]:
             return NO_DIVERGENCE
 
-    def calc_macd_stats(stroke, klines):
-        s = stroke["start_kline_idx"]
-        e = stroke["end_kline_idx"]
-        macd_sum = 0.0
-        count = 0
-        limit_dif = 0.0
-        for i in range(s, min(e + 1, len(klines))):
-            k = klines[i]
-            macd_val = k.get("macd", 0)
-            dif_val = k.get("dif", 0)
-            if direction == DIR_UP:
-                if macd_val > 0:
-                    macd_sum += macd_val
-                    count += 1
-                limit_dif = max(limit_dif, dif_val)
-            else:
-                if macd_val < 0:
-                    macd_sum += macd_val
-                    count += 1
-                limit_dif = min(limit_dif, dif_val)
-        avg = macd_sum / count if count > 0 else 0.0
-        return avg, limit_dif
-
-    avg1, dif1 = calc_macd_stats(stroke1, ori_klines)
-    avg2, dif2 = calc_macd_stats(stroke2, ori_klines)
+    avg1, dif1 = calc_macd_stats(stroke1, ori_klines, direction)
+    avg2, dif2 = calc_macd_stats(stroke2, ori_klines, direction)
 
     if direction == DIR_UP:
         if avg2 < avg1 and dif2 < dif1:

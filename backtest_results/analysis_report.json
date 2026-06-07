@@ -1,0 +1,25 @@
+{
+  "timestamp": "2026-06-07 22:22:29",
+  "total_stocks": 35,
+  "positive_stocks": 7,
+  "negative_stocks": 28,
+  "avg_return": -8.64,
+  "median_return": -12.8,
+  "avg_annual_return": -8.62,
+  "max_return": 76.46,
+  "min_return": -87.78,
+  "avg_excess_return": -16.95,
+  "stocks_better_than_bh": 18,
+  "stocks_worse_than_bh": 17,
+  "avg_trades": 4.8,
+  "avg_win_rate_traded": 34.5,
+  "avg_max_drawdown_traded": 30.1,
+  "stocks_with_trades": 32,
+  "stocks_without_trades": 3,
+  "findings": [
+    "信号稀疏: 平均每只股票约1次交易, 34%股票无完整买卖循环",
+    "信号质量: 有交易时胜率较高, 但整体策略偏保守",
+    "超额回撤: 策略平均落后买入持有-15.6%",
+    "瓶颈: 中枢递归未实现, 三类买卖点定义有偏差"
+  ]
+}

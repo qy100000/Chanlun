@@ -52,40 +52,16 @@ def generate_strokes(merged, ori_klines):
         }
         strokes.append(stroke)
 
-    find_stroke_kline_idx(strokes, ori_klines)
+    find_stroke_kline_idx(strokes, merged, ori_klines)
     return strokes
 
-def find_stroke_kline_idx(strokes, ori_klines):
-    if ori_klines is None or len(ori_klines) == 0:
+def find_stroke_kline_idx(strokes, merged, ori_klines):
+    if ori_klines is None or len(ori_klines) == 0 or merged is None:
         return
 
     for stroke in strokes:
-        start_time = stroke["starttime"]
-        end_time = stroke["endtime"]
-        direction = stroke["direction"]
-
-        start_found = False
-        for j, ok in enumerate(ori_klines):
-            ok_date = ok["date"]
-            if ok_date < start_time:
-                continue
-            if ok_date > end_time:
-                break
-
-            if direction == DIR_UP:
-                if not start_found and abs(ok["low"] - stroke["low"]) < 0.001:
-                    stroke["start_kline_idx"] = j
-                    start_found = True
-                if abs(ok["high"] - stroke["high"]) < 0.001:
-                    stroke["end_kline_idx"] = j
-            else:
-                if not start_found and abs(ok["high"] - stroke["high"]) < 0.001:
-                    stroke["start_kline_idx"] = j
-                    start_found = True
-                if abs(ok["low"] - stroke["low"]) < 0.001:
-                    stroke["end_kline_idx"] = j
-
-        if stroke["start_kline_idx"] == -1:
-            stroke["start_kline_idx"] = 0
-        if stroke["end_kline_idx"] == -1:
-            stroke["end_kline_idx"] = len(ori_klines) - 1
+        sm = stroke["start_merge_idx"]
+        em = stroke["end_merge_idx"]
+        if sm < len(merged) and em < len(merged):
+            stroke["start_kline_idx"] = merged[sm].get("start_idx", 0)
+            stroke["end_kline_idx"] = merged[em].get("end_idx", len(ori_klines) - 1)
