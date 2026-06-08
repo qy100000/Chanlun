@@ -22,8 +22,8 @@ plt.rcParams["font.sans-serif"] = ["SimHei"]
 plt.rcParams["axes.unicode_minus"] = False
 
 DAYS = 250
-DAYS_30MIN = 1200
-DAYS_5MIN = 8000
+DAYS_30MIN = 480
+DAYS_5MIN = 1500
 CACHE_EXPIRY = 86400
 
 PERIODS = {"日线": "day", "30分钟": "30min", "5分钟": "5min"}
