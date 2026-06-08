@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import numpy as np
 
-from tdx_reader import read_day_file, get_stock_name
+from tdx_reader import read_day_file, read_5min_file, convert_5min_to_30min, get_stock_name
 from merge import merge_klines
 from fractal import mark_typings, TOP_TYPING, BOTTOM_TYPING
 from stroke import generate_strokes, DIR_UP, DIR_DOWN
@@ -22,7 +22,12 @@ plt.rcParams["font.sans-serif"] = ["SimHei"]
 plt.rcParams["axes.unicode_minus"] = False
 
 DAYS = 250
+DAYS_30MIN = 1200
+DAYS_5MIN = 8000
 CACHE_EXPIRY = 86400
+
+PERIODS = {"日线": "day", "30分钟": "30min", "5分钟": "5min"}
+PERIOD_LABELS = {v: k for k, v in PERIODS.items()}
 
 CACHE_DIR = os.path.join(os.path.dirname(__file__), "cache")
 
@@ -66,15 +71,29 @@ def build_klines(df):
     return klines
 
 
-def analyze_stock(code):
+def analyze_stock(code, period="day"):
     name = get_stock_name(code)
-    df = read_day_file(code)
-    if df is None or len(df) == 0:
-        raise FileNotFoundError(f"未找到 {code} 的数据文件")
-    df = df.tail(min(DAYS, len(df))).reset_index(drop=True)
+    if period == "5min":
+        df = read_5min_file(code)
+        if df is None or len(df) == 0:
+            raise FileNotFoundError(f"未找到 {code} 的5分钟数据")
+        df = df.tail(min(DAYS_5MIN, len(df))).reset_index(drop=True)
+    elif period == "30min":
+        df5 = read_5min_file(code)
+        if df5 is None or len(df5) == 0:
+            raise FileNotFoundError(f"未找到 {code} 的5分钟数据")
+        df = convert_5min_to_30min(df5)
+        if df is None or len(df) == 0:
+            raise ValueError("5分钟数据转30分钟失败")
+        df = df.tail(min(DAYS_30MIN, len(df))).reset_index(drop=True)
+    else:
+        df = read_day_file(code)
+        if df is None or len(df) == 0:
+            raise FileNotFoundError(f"未找到 {code} 的数据文件")
+        df = df.tail(min(DAYS, len(df))).reset_index(drop=True)
     df = calc_macd(df)
     if len(df) < 60:
-        raise ValueError(f"数据不足 (仅{len(df)}条), 至少需要60个交易日")
+        raise ValueError(f"数据不足 (仅{len(df)}条), 至少需要60条K线")
 
     klines = build_klines(df)
     merged = merge_klines(klines)
@@ -125,6 +144,13 @@ class ChanlunGUI:
         ttk.Button(top, text="清空", command=self.clear).pack(side=tk.LEFT, padx=2)
         ttk.Button(top, text="清除缓存", command=self._clean_cache_gui).pack(side=tk.LEFT, padx=2)
 
+        ttk.Label(top, text="周期:", font=("Microsoft YaHei", 11)).pack(side=tk.LEFT, padx=(10, 0))
+        self.period_var = tk.StringVar(value="日线")
+        self.period_cb = ttk.Combobox(top, textvariable=self.period_var,
+                                       values=list(PERIODS.keys()), width=8, font=("Microsoft YaHei", 10),
+                                       state="readonly")
+        self.period_cb.pack(side=tk.LEFT, padx=3)
+
         self.info_var = tk.StringVar(value="就绪")
         ttk.Label(top, textvariable=self.info_var, font=("Microsoft YaHei", 10),
                   foreground="#555").pack(side=tk.RIGHT, padx=10)
@@ -153,7 +179,8 @@ class ChanlunGUI:
         self.entry.focus()
 
     def _cache_path(self, code):
-        return os.path.join(self.cache_dir, f"{code}.pkl")
+        period = PERIODS.get(self.period_var.get(), "day")
+        return os.path.join(self.cache_dir, f"{code}_{period}.pkl")
 
     def _load_cache(self, code):
         path = self._cache_path(code)
@@ -217,6 +244,9 @@ class ChanlunGUI:
         self.entry.config(state=tk.DISABLED)
         self.window.update()
 
+        period = PERIODS.get(self.period_var.get(), "day")
+        period_label = self.period_var.get()
+
         cached = self._load_cache(code)
         if cached:
             self.info_var.set(f"读取缓存: {code} ...")
@@ -225,19 +255,20 @@ class ChanlunGUI:
             self._plot(result)
             self._show_signals(result["signals"], result["divergence_type"],
                                result["strokes"], result["centrals"])
-            self.info_var.set(f"[缓存] {code} {result['name']}  |  "
+            self.info_var.set(f"[缓存] {code} {result['name']} {period_label} | "
                               f"{len(result['kdf'])}条  |  "
                               f"{len(result['strokes'])}笔  {len(result['centrals'])}中枢  "
                               f"{len(result['signals'])}信号")
             self.entry.config(state=tk.NORMAL)
             return
 
-        self.info_var.set(f"正在分析 {code} ...")
+        self.info_var.set(f"正在分析 {code} ({period_label}) ...")
         self.window.update()
 
         try:
-            result = analyze_stock(code)
+            result = analyze_stock(code, period)
             result["time"] = time.time()
+            result["period"] = period
             self._save_cache(result)
 
             self._plot(result)
@@ -245,7 +276,7 @@ class ChanlunGUI:
                                result["strokes"], result["centrals"])
 
             rng = f"{result['kdf'].iloc[0]['date']} ~ {result['kdf'].iloc[-1]['date']}"
-            self.info_var.set(f"{code} {result['name']}  |  {len(result['kdf'])}条  {rng}  |  "
+            self.info_var.set(f"{code} {result['name']} {period_label} | {len(result['kdf'])}条 {rng} | "
                               f"{len(result['strokes'])}笔  {len(result['centrals'])}中枢  "
                               f"{len(result['signals'])}信号")
 
@@ -339,7 +370,8 @@ class ChanlunGUI:
                                  ha="left", fontsize=13, color=color, fontweight="bold")
 
         ax1.set_ylabel("价格", fontsize=9)
-        ax1.set_title(f"{code} ({name}) - 日线  缠论分析", fontsize=13, fontweight="bold")
+        period_label = PERIOD_LABELS.get(result.get("period", "day"), "日线")
+        ax1.set_title(f"{code} ({name}) - {period_label}  缠论分析", fontsize=13, fontweight="bold")
         ax1.grid(True, alpha=0.25)
         ax1.set_xlim(-1, n)
 

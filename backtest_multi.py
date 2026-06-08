@@ -17,7 +17,22 @@ INITIAL = 10000
 DAYS = 500
 MAX_WORKERS = 8
 
-def calc_macd(df, short=12, long_=26, m=9):
+MACD_SHORT = 12
+MACD_LONG = 26
+MACD_SIGNAL = 9
+
+MA_FILTER = 0
+MA_SELL_FILTER = 0
+VOLUME_FILTER = 0
+SKIP_B3S3 = 0
+
+def calc_macd(df, short=None, long_=None, m=None):
+    if short is None:
+        short = MACD_SHORT
+    if long_ is None:
+        long_ = MACD_LONG
+    if m is None:
+        m = MACD_SIGNAL
     df = df.copy()
     df["ema_12"] = df["close"].ewm(span=short, adjust=False).mean()
     df["ema_26"] = df["close"].ewm(span=long_, adjust=False).mean()
@@ -83,10 +98,21 @@ def backtest_single(code, market):
         new_sigs = sig_set - prev_sig_set
 
         for sig_name in new_sigs:
+            if SKIP_B3S3 and "第三类" in sig_name:
+                continue
             date = window.iloc[-1]["date"]
             price = window.iloc[-1]["close"]
 
+            if VOLUME_FILTER > 0:
+                avg_vol = df.iloc[i - 20:i]["volume"].mean()
+                if df.iloc[i]["volume"] < avg_vol * VOLUME_FILTER:
+                    continue
+
             if "买" in sig_name and cash > 0:
+                if MA_FILTER > 0:
+                    ma = window["close"].rolling(MA_FILTER).mean().iloc[-1]
+                    if price < ma:
+                        continue
                 shares = int(cash / price / 100) * 100
                 if shares > 0:
                     cost = shares * price
@@ -97,6 +123,10 @@ def backtest_single(code, market):
                                        price=price, shares=shares, amount=cost,
                                        balance=cash, value=cash + position * price))
             elif "卖" in sig_name and position > 0:
+                if MA_SELL_FILTER > 0:
+                    ma = window["close"].rolling(MA_SELL_FILTER).mean().iloc[-1]
+                    if price > ma:
+                        continue
                 proceeds = position * price
                 profit = proceeds - position * entry_price
                 cash += proceeds
@@ -191,7 +221,7 @@ def load_stock_list():
 def main():
     print("=" * 70)
     print("缠论多股票批量回测")
-    print(f"参数: 回看窗口={LOOKBACK}天, 数据量={DAYS}天, 初始资金={INITIAL:,}元")
+    print(f"参数: 回看窗口={LOOKBACK}天, 数据量={DAYS}天, 初始资金={INITIAL:,}元, 过滤B3S3={SKIP_B3S3}")
     print("=" * 70)
 
     stocks = load_stock_list()

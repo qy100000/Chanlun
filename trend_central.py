@@ -63,3 +63,47 @@ def mark_trend_type(centrals):
             centrals[i]["trend_type"] = TREND_DOWN
         else:
             centrals[i]["trend_type"] = CONSOLIDATION
+
+def build_expanded_centrals(centrals):
+    """中枢扩展: 合并笔索引上重叠的相邻中枢, 构建高级别中枢
+    返回 (expanded_groups, central_to_group_map)
+    - expanded_groups: list of merged groups, each with high/low/start_idx/end_idx/member_indices
+    - central_to_group_map: dict {central_index: group_index}
+    """
+    if not centrals or len(centrals) < 2:
+        return centrals, {}
+
+    sorted_c = sorted(centrals, key=lambda c: c["start_stroke_idx"])
+
+    groups = []
+    cur = {
+        "high": sorted_c[0]["high"],
+        "low": sorted_c[0]["low"],
+        "start_stroke_idx": sorted_c[0]["start_stroke_idx"],
+        "end_stroke_idx": sorted_c[0]["end_stroke_idx"],
+        "member_indices": [sorted_c[0]["index"]],
+    }
+
+    for c in sorted_c[1:]:
+        if c["start_stroke_idx"] <= cur["end_stroke_idx"]:
+            cur["high"] = max(cur["high"], c["high"])
+            cur["low"] = min(cur["low"], c["low"])
+            cur["end_stroke_idx"] = max(cur["end_stroke_idx"], c["end_stroke_idx"])
+            cur["member_indices"].append(c["index"])
+        else:
+            groups.append(cur)
+            cur = {
+                "high": c["high"],
+                "low": c["low"],
+                "start_stroke_idx": c["start_stroke_idx"],
+                "end_stroke_idx": c["end_stroke_idx"],
+                "member_indices": [c["index"]],
+            }
+    groups.append(cur)
+
+    mapping = {}
+    for gidx, g in enumerate(groups):
+        for midx in g["member_indices"]:
+            mapping[midx] = gidx
+
+    return groups, mapping

@@ -5,6 +5,8 @@ NO_DIVERGENCE = 0
 TOP_DIVERGENCE = 1
 BOTTOM_DIVERGENCE = 2
 
+DIV_THRESHOLD = 0.0
+
 def calc_macd_stats(stroke, klines, direction):
     s = stroke["start_kline_idx"]
     e = stroke["end_kline_idx"]
@@ -38,10 +40,10 @@ def judge_divergence(stroke1, stroke2, ori_klines, direction):
     avg2, dif2 = calc_macd_stats(stroke2, ori_klines, direction)
 
     if direction == DIR_UP:
-        if avg2 < avg1 and dif2 < dif1:
+        if avg2 < avg1 * (1 - DIV_THRESHOLD) and dif2 < dif1:
             return TOP_DIVERGENCE
     else:
-        if avg2 > avg1 and dif2 > dif1:
+        if avg2 > avg1 * (1 + DIV_THRESHOLD) and dif2 > dif1:
             return BOTTOM_DIVERGENCE
 
     return NO_DIVERGENCE
