@@ -267,8 +267,8 @@ class ChanlunGUI:
         self.fig.clear()
         gs = self.fig.add_gridspec(4, 1, height_ratios=[3, 1, 1, 0.5], hspace=0.12)
         ax1 = self.fig.add_subplot(gs[0])
-        ax2 = self.fig.add_subplot(gs[1])
-        ax3 = self.fig.add_subplot(gs[2])
+        ax2 = self.fig.add_subplot(gs[1], sharex=ax1)
+        ax3 = self.fig.add_subplot(gs[2], sharex=ax1)
         axi = self.fig.add_subplot(gs[3])
 
         dates = kdf["date"].tolist()
@@ -346,15 +346,13 @@ class ChanlunGUI:
         step = max(1, n // 12)
         positions = list(range(0, n, step))
         labels = [dates[i] if i < n else "" for i in positions]
-        ax1.set_xticks(positions)
-        ax1.set_xticklabels(labels, rotation=45, fontsize=7)
+        ax1.tick_params(labelbottom=False)
 
         vc = ["#e53935" if kdf.iloc[i]["close"] >= kdf.iloc[i]["open"] else "#43a047" for i in range(n)]
         ax2.bar(range(n), kdf["volume"], color=vc, alpha=0.5, width=w)
         ax2.set_ylabel("成交量", fontsize=9)
         ax2.grid(True, alpha=0.25)
-        ax2.set_xticks(positions)
-        ax2.set_xticklabels(labels, rotation=45, fontsize=7)
+        ax2.tick_params(labelbottom=False)
 
         if "macd" in kdf.columns and "dif" in kdf.columns and "dea" in kdf.columns:
             macd = kdf["macd"].values

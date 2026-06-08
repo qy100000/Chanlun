@@ -34,8 +34,8 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
     gs = fig.add_gridspec(4, 1, height_ratios=[3, 1, 1, 0.5])
 
     ax1 = fig.add_subplot(gs[0])
-    ax2 = fig.add_subplot(gs[1])
-    ax3 = fig.add_subplot(gs[2])
+    ax2 = fig.add_subplot(gs[1], sharex=ax1)
+    ax3 = fig.add_subplot(gs[2], sharex=ax1)
     ax_info = fig.add_subplot(gs[3])
 
     dates = klines_df["date"].tolist()
@@ -125,16 +125,14 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
     tick_step = max(1, len(dates) // 20)
     tick_positions = list(range(0, len(dates), tick_step))
     tick_labels = [dates[i] if i < len(dates) else "" for i in tick_positions]
-    ax1.set_xticks(tick_positions)
-    ax1.set_xticklabels(tick_labels, rotation=45, fontsize=8)
+    ax1.tick_params(labelbottom=False)
 
     vol_colors = ["red" if klines_df.iloc[i]["close"] >= klines_df.iloc[i]["open"] else "green" for i in range(len(klines_df))]
     ax2.bar(x, klines_df["volume"] if "volume" in klines_df.columns else klines_df.get("amount", 0),
             color=vol_colors, alpha=0.6, width=width)
     ax2.set_ylabel("成交量")
     ax2.grid(True, alpha=0.3)
-    ax2.set_xticks(tick_positions)
-    ax2.set_xticklabels(tick_labels, rotation=45, fontsize=8)
+    ax2.tick_params(labelbottom=False)
 
     if "macd" in klines_df.columns and "dif" in klines_df.columns and "dea" in klines_df.columns:
         macd_val = klines_df["macd"].values
