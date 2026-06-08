@@ -1,5 +1,5 @@
 from divergence import judge_divergence, TOP_DIVERGENCE, BOTTOM_DIVERGENCE
-from trend_central import TREND_UP, TREND_DOWN, TT_CONFIRM
+from trend_central import TREND_UP, TREND_DOWN, TT_CONFIRM, build_expanded_centrals
 
 DIR_UP = 1
 DIR_DOWN = 2
@@ -12,10 +12,16 @@ SIGNAL_SELL2 = "第二类卖点"
 SIGNAL_BUY3 = "第三类买点"
 SIGNAL_SELL3 = "第三类卖点"
 
-def check_third_point(strokes, tc_low, tc_high, direction):
+# B3/S3: 离开中枢的最小倍数(中枢高度的倍数). 0=原始行为(>0即可)
+B3_MIN_LEAVE = 0.0
+# B3/S3: 回抽比例上限(回抽幅度/突破幅度的最大允许比例). 0=禁用, 0.5=回抽不超过突破的50%
+PULLBACK_RATIO = 0.0
+
+def check_third_point(strokes, tc_low, tc_high, direction, expanded_low=None, expanded_high=None):
     """检查第三类买卖点
-    B3: 向上离开中枢(high>tc_high)后, 向下回抽不进入(low>tc_low)
-    S3: 向下离开中枢(low<tc_low)后, 向上回抽不进入(high<tc_high)
+    B3: 向上离开中枢(high>tc_high)后, 向下回抽不进入(low>tc_high)
+    S3: 向下离开中枢(low<tc_low)后, 向上回抽不进入(high<tc_low)
+    expanded_low/expanded_high: 高级中枢边界(中枢扩展后), 突破需同时突破高级中枢
     """
     n = len(strokes)
     if n < 2:
@@ -24,22 +30,50 @@ def check_third_point(strokes, tc_low, tc_high, direction):
         for i in range(n - 1, 0, -1):
             prev_s = strokes[i - 1]
             s = strokes[i]
-            if (prev_s["direction"] == DIR_UP and prev_s["high"] > tc_high
-                    and s["direction"] == DIR_DOWN and s["low"] > tc_low):
-                return (SIGNAL_BUY3, f"离开中枢({tc_low:.2f}~{tc_high:.2f})后回抽未回中枢")
+            if prev_s["direction"] != DIR_UP or prev_s["high"] <= tc_high:
+                continue
+            if expanded_high is not None and prev_s["high"] <= expanded_high:
+                continue
+            if s["direction"] != DIR_DOWN or s["low"] <= tc_high:
+                continue
+            if B3_MIN_LEAVE > 0:
+                zone_range = tc_high - tc_low
+                leave_dist = prev_s["high"] - tc_high
+                if zone_range > 0 and leave_dist < zone_range * B3_MIN_LEAVE:
+                    continue
+            if PULLBACK_RATIO > 0:
+                breakout_range = prev_s["high"] - tc_high
+                retrace = prev_s["high"] - s["low"]
+                if breakout_range > 0 and retrace / breakout_range > PULLBACK_RATIO:
+                    continue
+            return (SIGNAL_BUY3, f"离开中枢({tc_low:.2f}~{tc_high:.2f})后回抽未回中枢")
     else:
         for i in range(n - 1, 0, -1):
             prev_s = strokes[i - 1]
             s = strokes[i]
-            if (prev_s["direction"] == DIR_DOWN and prev_s["low"] < tc_low
-                    and s["direction"] == DIR_UP and s["high"] < tc_high):
-                return (SIGNAL_SELL3, f"离开中枢({tc_low:.2f}~{tc_high:.2f})后回抽未回中枢")
+            if prev_s["direction"] != DIR_DOWN or prev_s["low"] >= tc_low:
+                continue
+            if expanded_low is not None and prev_s["low"] >= expanded_low:
+                continue
+            if s["direction"] != DIR_UP or s["high"] >= tc_low:
+                continue
+            if B3_MIN_LEAVE > 0:
+                zone_range = tc_high - tc_low
+                leave_dist = tc_low - prev_s["low"]
+                if zone_range > 0 and leave_dist < zone_range * B3_MIN_LEAVE:
+                    continue
+            if PULLBACK_RATIO > 0:
+                breakout_range = tc_low - prev_s["low"]
+                retrace = s["high"] - prev_s["low"]
+                if breakout_range > 0 and retrace / breakout_range > PULLBACK_RATIO:
+                    continue
+            return (SIGNAL_SELL3, f"离开中枢({tc_low:.2f}~{tc_high:.2f})后回抽未回中枢")
     return None
 
 def check_second_point(strokes, tc_low, tc_high, div_direction):
     """检查第二类买卖点
-    B2: 底背驰后, 向上离开中枢, 向下回抽不破中枢下轨(或支撑于下轨附近)
-    S2: 顶背驰后, 向下离开中枢, 向上回抽不破中枢上轨(或受阻于上轨附近)
+    B2: 底背驰后, 向上离开中枢, 向下回抽不破中枢下轨(low>tc_low)
+    S2: 顶背驰后, 向下离开中枢, 向上回抽不破中枢上轨(high<tc_high)
     """
     n = len(strokes)
     if n < 2:
@@ -47,12 +81,14 @@ def check_second_point(strokes, tc_low, tc_high, div_direction):
     if div_direction == DIR_DOWN:
         if strokes[-1]["direction"] == DIR_DOWN:
             prev_up = strokes[-2]
-            if prev_up["direction"] == DIR_UP and prev_up["high"] > tc_low:
+            if (prev_up["direction"] == DIR_UP and prev_up["high"] > tc_low
+                    and strokes[-1]["low"] > tc_low):
                 return (SIGNAL_BUY2, "底背驰后回抽未破中枢下轨")
     else:
         if strokes[-1]["direction"] == DIR_UP:
             prev_down = strokes[-2]
-            if prev_down["direction"] == DIR_DOWN and prev_down["low"] < tc_high:
+            if (prev_down["direction"] == DIR_DOWN and prev_down["low"] < tc_high
+                    and strokes[-1]["high"] < tc_high):
                 return (SIGNAL_SELL2, "顶背驰后回抽未破中枢上轨")
     return None
 
@@ -103,10 +139,21 @@ def check_signals(strokes, centrals, ori_klines, klines):
     if centrals and len(centrals) > 0:
         last_tc = centrals[-1]
         if last_tc["trend_type_confirm"] == TT_CONFIRM:
+
+            expanded_groups, c2g_map = build_expanded_centrals(centrals)
+            expanded_low, expanded_high = None, None
+            if last_tc["index"] in c2g_map:
+                gidx = c2g_map[last_tc["index"]]
+                g = expanded_groups[gidx]
+                if len(g["member_indices"]) >= 2:
+                    expanded_low, expanded_high = g["low"], g["high"]
+
             tc_low, tc_high = last_tc["low"], last_tc["high"]
 
-            b3 = check_third_point(strokes, tc_low, tc_high, DIR_UP)
-            s3 = check_third_point(strokes, tc_low, tc_high, DIR_DOWN)
+            b3 = check_third_point(strokes, tc_low, tc_high, DIR_UP,
+                                   expanded_low=expanded_low, expanded_high=expanded_high)
+            s3 = check_third_point(strokes, tc_low, tc_high, DIR_DOWN,
+                                   expanded_low=expanded_low, expanded_high=expanded_high)
             if b3:
                 signals.append(b3)
             if s3:
