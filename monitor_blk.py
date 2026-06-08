@@ -6,10 +6,10 @@ import pandas as pd
 from gui import analyze_stock
 from visualizer import plot_chart
 
+BASE_DIR = os.path.dirname(__file__)
 TDX_PATH = r"C:\new_tdx"
-CHART_DIR = os.path.join(os.path.dirname(__file__), "backtest_results", "signals_charts")
-CSV_PATH = os.path.join(os.path.dirname(__file__), "backtest_results", "signals_today.csv")
-BLK_PATH = os.path.join(TDX_PATH, "T0002", "blocknew", "MONITOR_LIST.blk")
+CHART_DIR = os.path.join(BASE_DIR, "backtest_results", "signals_charts")
+CSV_DIR = os.path.join(BASE_DIR, "backtest_results")
 
 SIG_MAP = {
     "第一类买点": "B1", "第二类买点": "B2", "第三类买点": "B3",
@@ -35,13 +35,16 @@ def load_stocks(blk_path):
     return stocks
 
 
-def scan():
+def scan(blk_path=None):
+    if blk_path is None:
+        blk_path = os.path.join(TDX_PATH, "T0002", "blocknew", "MONITOR_LIST.blk")
     os.makedirs(CHART_DIR, exist_ok=True)
-    today = datetime.now().strftime("%Y%m%d")
+    scan_date = datetime.now().strftime("%Y%m%d")
+    csv_path = os.path.join(CSV_DIR, f"signals_{scan_date}.csv")
     latest_date = ""
 
-    stocks = load_stocks(BLK_PATH)
-    print(f"板块: {BLK_PATH}")
+    stocks = load_stocks(blk_path)
+    print(f"板块: {blk_path}")
     print(f"共 {len(stocks)} 只股票\n")
 
     csv_rows = []
@@ -110,8 +113,8 @@ def scan():
 
     if csv_rows:
         df_csv = pd.DataFrame(csv_rows)
-        df_csv.to_csv(CSV_PATH, index=False, encoding="utf-8-sig")
-        print(f"\n信号清单: {CSV_PATH}")
+        df_csv.to_csv(csv_path, index=False, encoding="utf-8-sig")
+        print(f"\n信号清单: {csv_path}")
         print(df_csv.to_string(index=False))
     else:
         print("\n无信号股票")
@@ -120,4 +123,5 @@ def scan():
 
 
 if __name__ == "__main__":
-    scan()
+    blk_arg = sys.argv[1] if len(sys.argv) > 1 else None
+    scan(blk_arg)
