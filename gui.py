@@ -336,7 +336,7 @@ class ChanlunGUI:
                 sm, em = s["start_merge_idx"], s["end_merge_idx"]
                 if sm >= len(merged) or em >= len(merged):
                     continue
-                si = merged[sm].get("start_idx", sm)
+                si = merged[sm].get("end_idx", sm)
                 ei = merged[em].get("end_idx", em)
                 if si < n and ei < n:
                     xs = [si, ei]

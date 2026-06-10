@@ -79,8 +79,11 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
 
     if strokes:
         for s in strokes:
-            si = s["start_merge_idx"]
-            ei = s["end_merge_idx"]
+            sm, em = s["start_merge_idx"], s["end_merge_idx"]
+            if sm >= len(merged) or em >= len(merged):
+                continue
+            si = merged[sm].get("end_idx", sm)
+            ei = merged[em].get("end_idx", em)
             if si < len(dates) and ei < len(dates):
                 if s["direction"] == DIR_UP:
                     ax1.plot([si, ei], [s["low"], s["high"]], color="blue", linewidth=2, zorder=4)
@@ -92,11 +95,11 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
             ss = tc["start_stroke_idx"]
             es = tc["end_stroke_idx"]
             if strokes and ss < len(strokes) and es < len(strokes):
-                start_x = strokes[ss]["start_merge_idx"]
-                end_x = strokes[es]["end_merge_idx"]
-                if start_x < len(dates) and end_x < len(dates):
+                sm0 = merged[strokes[ss]["start_merge_idx"]].get("start_idx", strokes[ss]["start_merge_idx"])
+                em0 = merged[strokes[es]["end_merge_idx"]].get("end_idx", strokes[es]["end_merge_idx"])
+                if sm0 < len(dates) and em0 < len(dates):
                     rect = patches.Rectangle(
-                        (start_x, tc["low"]), end_x - start_x, tc["high"] - tc["low"],
+                        (sm0, tc["low"]), em0 - sm0, tc["high"] - tc["low"],
                         linewidth=1.5, edgecolor="orange", facecolor="orange", alpha=0.15, zorder=1
                     )
                     ax1.add_patch(rect)
@@ -110,7 +113,8 @@ def plot_chart(code, name, period, klines_df, merged, strokes, centrals,
         color = SIGNAL_COLORS.get(sig_name, "black")
         if strokes:
             last_s = strokes[-1]
-            x_pos = last_s["end_merge_idx"]
+            em = last_s["end_merge_idx"]
+            x_pos = merged[em].get("end_idx", em) if em < len(merged) else em
             y_pos = last_s["high"] if "卖" in sig_name else last_s["low"]
             if x_pos < len(dates):
                 ax1.scatter(x_pos, y_pos, color=color, s=150, marker="*", zorder=6)
