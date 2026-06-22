@@ -45,12 +45,12 @@ def read_5min_file(code):
             if len(buf) < 32:
                 break
             a = struct.unpack("HHfffffII", buf)
-            serial_date = a[0]
+            num = a[0]
             minutes = a[1]
-            from datetime import datetime, timedelta
-            base = datetime(1899, 12, 30)
-            dt = base + timedelta(days=int(serial_date))
-            date_str = dt.strftime("%Y-%m-%d")
+            year = num // 2048 + 2004
+            month = (num % 2048) // 100
+            day = (num % 2048) % 100
+            date_str = f"{year:04d}-{month:02d}-{day:02d}"
             time_str = f"{minutes // 60:02d}:{minutes % 60:02d}:00"
             rows.append({
                 "datetime": f"{date_str} {time_str}",
